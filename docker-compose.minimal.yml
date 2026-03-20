@@ -1,0 +1,51 @@
+# docker-compose.minimal.yml
+version: '3.9'
+
+services:
+  # 1. Base de dados Redis para as sessões
+  redis:
+    image: redis:7-alpine
+    container_name: ras-redis-minimal
+    ports:
+      - "6379:6379"
+    networks:
+      - ras-network-minimal
+
+  # 2. O teu Backend em Node.js
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: development # Usa o modo dev para veres os logs bonitos do pino
+    container_name: ras-backend-minimal
+    environment:
+      - NODE_ENV=development
+      - PORT=3000
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - JWT_SECRET=chave_secreta_para_testes_locais_ngrok
+      - LOG_PRETTY=true
+    ports:
+      - "3000:3000"
+    depends_on:
+      - redis
+    networks:
+      - ras-network-minimal
+
+  # 3. O Nginx minimalista
+  nginx:
+    image: nginx:alpine
+    container_name: ras-nginx-minimal
+    ports:
+      - "80:80" # Expõe a porta 80 para o ngrok consumir
+    volumes:
+      # Injeta o nosso ficheiro de configuração minimalista criado no Passo 1
+      - ./nginx.minimal.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - backend
+    networks:
+      - ras-network-minimal
+
+networks:
+  ras-network-minimal:
+    driver: bridge
